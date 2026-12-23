@@ -3,11 +3,9 @@
  * data, the DecompressRTF() output size limit, and short reads in
  * TNEFParseMemory().
  */
-#define _DEFAULT_SOURCE
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 #include <ytnef.h>
 
 static int failed = 0;
@@ -23,21 +21,27 @@ static void put_le(BYTE *p, DWORD v, int n) {
   for (i = 0; i < n; i++) p[i] = (BYTE)(v >> (8 * i));
 }
 
+/* Days since 1970-01-01 in the proleptic Gregorian calendar. Unlike
+ * timegm(), this works for dates outside a 32-bit time_t. */
+static long long days_from_civil(int y, int m, int d) {
+  long long era, yoe, doy, doe;
+  y -= m <= 2;
+  era = (y >= 0 ? y : y - 399) / 400;
+  yoe = y - era * 400;
+  doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+  doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+  return era * 146097 + doe - 719468;
+}
+
 static void date(int y, int m, int d, int dow) {
-  struct tm t = {0};
-  time_t u;
+  long long u;
   unsigned long long ft;
   BYTE buf[8];
   dtr out;
   char name[64];
 
-  t.tm_year = y - 1900;
-  t.tm_mon = m - 1;
-  t.tm_mday = d;
-  t.tm_hour = 13;
-  t.tm_min = 45;
-  u = timegm(&t);
-  ft = (unsigned long long)((long long)u + 11644473600LL) * 10000000ULL;
+  u = days_from_civil(y, m, d) * 86400LL + 13 * 3600 + 45 * 60;
+  ft = (unsigned long long)(u + 11644473600LL) * 10000000ULL;
   memcpy(buf, &ft, sizeof(buf));
   MAPISysTimetoDTR(buf, &out);
   snprintf(name, sizeof(name), "date %04d-%02d-%02d", y, m, d);
