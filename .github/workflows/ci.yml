@@ -93,6 +93,21 @@ jobs:
             make -j"$(nproc)" && make check || { cat test-data/*.log; exit 1; }
           '
 
+  i386:
+    name: linux-i386 (32-bit time_t)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and test on i386
+        run: |
+          docker run --rm --platform linux/386 -v "$PWD":/src -w /src debian:stable sh -euxc '
+            apt-get update
+            apt-get install -y --no-install-recommends build-essential autoconf automake libtool pkgconf
+            ./autogen.sh && ./configure
+            make -j"$(nproc)" && make check || { cat test-data/*.log; exit 1; }
+          '
+
   distcheck:
     name: distcheck
     runs-on: ubuntu-latest
